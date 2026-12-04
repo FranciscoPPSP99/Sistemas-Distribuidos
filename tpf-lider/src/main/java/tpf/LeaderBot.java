@@ -32,34 +32,41 @@ public final class LeaderBot extends ListenerAdapter {
     private final String guildId;
 
     private final Arquivo arquivo;
+    private final Replication replication;
     private final ExecutorService escritas = Executors.newSingleThreadExecutor();
     private final ExecutorService rajadas = Executors.newSingleThreadExecutor();
 
-    private LeaderBot(String guildId, Arquivo arquivo) {
+    private LeaderBot(String guildId, Arquivo arquivo, Replication replication) {
         this.guildId = guildId;
         this.arquivo = arquivo;
+        this.replication=replication;
     }
 
-    public static void main(String[] args) throws InterruptedException, IOException {
+    public static void main(String[] args) throws Exception {
         String token = requiredEnvironmentVariable("DISCORD_BOT_TOKEN");
         String guildId = requiredEnvironmentVariable("DISCORD_GUILD_ID");
         if (!guildId.matches("[0-9]{17,20}")) {
             throw new IllegalArgumentException("DISCORD_GUILD_ID deve conter o ID do servidor.");
         }
 
+        boolean recover = java.nio.file.Files.exists(Path.of("replicas.txt")) && java.nio.file.Files.exists(Path.of("master.key")) && !java.nio.file.Files.exists(Path.of("catalogo.txt")) && (!java.nio.file.Files.exists(Path.of("registos.log")) || java.nio.file.Files.exists(Path.of(".catalogo-recuperacao.tmp")));
         byte[] chave = MasterKey.loadOrCreate(Path.of("master.key"));
+        Replication replication = new Replication(Path.of("."),chave,recover);
+        try { replication.start(); } catch(Exception e) {replication.close();throw e;}
         var relogio = Executors.newSingleThreadScheduledExecutor();
         LeaderBot bot;
         try {
-            bot = new LeaderBot(guildId, new Arquivo(Path.of("."), chave, relogio));
+            bot = new LeaderBot(guildId, new Arquivo(Path.of("."), chave, relogio,replication), replication);
         } catch (IOException | RuntimeException failure) {
             relogio.shutdownNow();
+            replication.close();
             throw failure;
         }
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             bot.escritas.shutdownNow();
             bot.rajadas.shutdownNow();
             relogio.shutdownNow();
+            replication.close();
         }));
         JDA jda = null;
         try {
@@ -81,6 +88,7 @@ public final class LeaderBot extends ListenerAdapter {
             bot.escritas.shutdownNow();
             bot.rajadas.shutdownNow();
             relogio.shutdownNow();
+            replication.close();
             throw failure;
         }
     }
@@ -141,17 +149,15 @@ public final class LeaderBot extends ListenerAdapter {
                 rajada(event, integerArgument(event, "n", 1), integerArgument(event, "intervaloms", 0));
                 return;
             }
-            String arguments = switch (command) {
-                case "estado", "replica-token" -> "";
-                case "config" -> "n=" + integerArgument(event, "n", 1);
-                case "recuperar" -> recoveryArguments(event);
-                case "replica-remover" -> "id=" + textArgument(event, "id");
+            switch(command) {
+                case "estado" -> reply(event, replication.status(), true);
+                case "replica-token" -> reply(event, replication.hub.gerarToken(), true);
+                case "replica-remover" -> {String id=textArgument(event,"id");replication.hub.remove(id);replication.registry.remove(id);reply(event,"Réplica revogada: "+id,true);}
+                case "config" -> {replication.config(Math.toIntExact(integerArgument(event,"n",1)));reply(event,"R="+replication.r,true);}
+                case "recuperar" -> {long de=integerArgument(event,"de",1),ate=integerArgument(event,"ate",1);if(de>ate)throw new IllegalArgumentException("Intervalo inválido");event.deferReply(true).queue(hook->escritas.execute(()->{try{var result=replication.recovery.detailed(de,ate);String report="Réplicas: "+result.used()+"\nIntegridade: "+result.failures()+"\nLSN em falta: "+result.missing();StringBuilder lines=new StringBuilder();for(var reg:result.records())lines.append(reg.lsn()).append(" ").append(reg.texto()).append('\n');hook.editOriginal(report).queue();if(lines.length()>0)hook.sendFiles(net.dv8tion.jda.api.utils.FileUpload.fromData(lines.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8),"registos.txt")).setEphemeral(true).queue();}catch(Exception e){hook.editOriginal("Erro na recuperação: "+e.getMessage()).queue();}}));}
                 default -> throw new IllegalArgumentException("Comando desconhecido.");
-            };
-            String commandPath = "config".equals(command) ? "config r" : command;
-            String details = arguments.isEmpty() ? "" : " (" + arguments + ")";
-            reply(event, "`/" + commandPath + "` recebido" + details + ". Ainda por implementar.", false);
-        } catch (IllegalArgumentException failure) {
+            }
+        } catch (Exception failure) {
             reply(event, "Erro: " + failure.getMessage(), true);
         }
     }

@@ -1,0 +1,16 @@
+PASS cifra e decifra
+PASS hash rejeita byte alterado
+PASS DATA encode/decode
+PASS 1 ACK n?o ? dur?vel
+PASS 2 ACK s?o dur?veis
+PASS persist?ncia de cat?logo
+PASS roundtrip manifesto
+PASS rendezvous ponderado: {A=4000, B=1000, C=2008, D=2992}
+PASS registo + heartbeat 4 r?plicas
+PASS escrita R=3
+PASS recuperar 1..30 via FETCH
+PASS repara??o ap?s MORTA
+PASS manifesto publicado v8
+PASS altera??o R=2 e R=3
+PASS recupera??o total com cat?logo perdido
+PASTA /tmp/e204-it-12981400419900497696

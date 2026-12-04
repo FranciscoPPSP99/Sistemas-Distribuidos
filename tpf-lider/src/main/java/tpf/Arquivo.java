@@ -29,12 +29,18 @@ final class Arquivo {
     private final Path selados;
     private final byte[] chave;
     private final ScheduledExecutorService relogio;
+    private final Replication replication;
     private Chunk aberto = new Chunk();
     private ScheduledFuture<?> prazo;
     private long ultimoLsn;
     private boolean falhou;
 
     Arquivo(Path pasta, byte[] chave, ScheduledExecutorService relogio) throws IOException {
+        this(pasta,chave,relogio,null);
+    }
+
+    Arquivo(Path pasta, byte[] chave, ScheduledExecutorService relogio, Replication replication) throws IOException {
+        this.replication=replication;
         if (Wire.CHUNK_MAX_BYTES <= 0 || Wire.PAD_BYTES <= 0 || Wire.SELAGEM_MS <= 0) {
             throw new IllegalArgumentException("Os limites de chunk e selagem devem ser positivos");
         }
@@ -103,6 +109,7 @@ final class Arquivo {
         publicar(selados.resolve(sealed.id() + ".bin"), cifrado);
         evento("SELADO", "chunkId=" + sealed.id() + " lsn=" + aberto.primeiro() + ".."
                 + aberto.ultimo() + " tamanho=" + cifrado.length);
+        if(replication!=null) replication.sealed(sealed, aberto.primeiro(), aberto.ultimo());
         if (prazo != null) {
             prazo.cancel(false);
             prazo = null;

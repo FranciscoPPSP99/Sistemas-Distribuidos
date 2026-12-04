@@ -8,3 +8,11 @@ registos.log
 eventos-lider.txt
 selados/
 .master-key-*.tmp
+catalogo.txt
+replicas.txt
+desafios.txt
+manifesto-versao.txt
+.catalogo-recuperacao.tmp
+registos-referencia.log
+eventos-referencia.txt
+falhas.txt
