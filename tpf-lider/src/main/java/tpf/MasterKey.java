@@ -12,6 +12,8 @@ import java.nio.file.attribute.AclEntryType;
 import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.nio.file.attribute.UserPrincipal;
+import com.sun.security.auth.module.NTSystem;
 import java.security.SecureRandom;
 import java.util.List;
 
@@ -42,7 +44,8 @@ final class MasterKey {
 
     private static byte[] create(Path target) throws IOException {
         Path parent = target.getParent();
-        // Escreve num ficheiro privado antes de disponibilizar a chave com o nome final.
+        // Escreve num ficheiro privado antes de disponibilizar a chave com o nome
+        // final.
         Path temporary = Files.createTempFile(parent, ".master-key-", ".tmp", ownerPermissions(parent));
         try {
             restrictInheritedAccess(temporary);
@@ -66,10 +69,20 @@ final class MasterKey {
         }
         var view = Files.getFileAttributeView(path, AclFileAttributeView.class);
         var owner = view.getOwner();
-        if (view.getAcl().stream().anyMatch(entry ->
-                entry.type() == AclEntryType.ALLOW && !entry.principal().equals(owner))) {
+        if (!owner.equals(currentWindowsUser(path))) {
+            throw new IOException("O proprietário da master.key não é o utilizador atual.");
+        }
+        if (view.getAcl().stream()
+                .anyMatch(entry -> entry.type() == AclEntryType.ALLOW && !entry.principal().equals(owner))) {
             throw new IOException("A pasta herda permissões de terceiros. Usa uma pasta privada para a master.key.");
         }
+    }
+
+    private static UserPrincipal currentWindowsUser(Path path) throws IOException {
+        NTSystem identity = new NTSystem();
+        String account = identity.getDomain() + "\\" + identity.getName();
+        return path.getFileSystem().getUserPrincipalLookupService()
+                .lookupPrincipalByName(account);
     }
 
     private static FileAttribute<?> ownerPermissions(Path directory) throws IOException {
@@ -78,8 +91,7 @@ final class MasterKey {
             return PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"));
         }
         if (store.supportsFileAttributeView("acl")) {
-            var owner = directory.getFileSystem().getUserPrincipalLookupService()
-                    .lookupPrincipalByName(System.getProperty("user.name"));
+            var owner = currentWindowsUser(directory);
             AclEntry entry = AclEntry.newBuilder()
                     .setType(AclEntryType.ALLOW)
                     .setPrincipal(owner)
