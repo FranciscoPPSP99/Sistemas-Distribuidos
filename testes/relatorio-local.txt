@@ -1,0 +1,17 @@
+=== Durabilidade ===
+Nunca selados=0; selados sem DURAVEL=0; DURAVEL perdidos=0
+=== Replica??o final ===
+0c152f748b0ca9b25e965ea796344a5e4a172c145d0762117d84fdff059448cb cat?logo=[C, B, A, D] disco=[A, B, C, D]
+< R=0; = R=0; > R=1
+=== Ocupa??o ===
+A: 4112/10000000 (0.04%)
+B: 4112/10000000 (0.04%)
+C: 4112/10000000 (0.04%)
+D: 4112/10000000 (0.04%)
+Desvio-padr?o: 0.000 pp
+=== Repara??es ===
+Sem falhas.txt: intervalos n?o calcul?veis.
+=== Zero-knowledge ===
+Ficheiros com correspond?ncia de 9 caracteres: 0 (verifica??o heur?stica)
+=== Integridade ===
+Nenhum evento de integridade registado.

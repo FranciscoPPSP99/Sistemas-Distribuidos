@@ -24,9 +24,9 @@ public final class ChunkCrypto {
         byte[] salt = new byte[32];
         byte[] nonce = new byte[12];
         RANDOM.nextBytes(salt);
-        RANDOM.nextBytes(nonce);
+        if (!Boolean.getBoolean("tpf.falha6")) RANDOM.nextBytes(nonce);
         byte[] cifrado = crypt(Cipher.ENCRYPT_MODE, masterKey, VERSION, salt, nonce, claro);
-        return new Sealed(hash(cifrado), VERSION, salt, nonce, cifrado);
+        return new Sealed(hash(Boolean.getBoolean("tpf.falha2") ? claro : cifrado), VERSION, salt, nonce, cifrado);
     }
 
     public static byte[] open(byte[] masterKey, Sealed sealed) throws GeneralSecurityException {
